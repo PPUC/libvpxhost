@@ -9,7 +9,7 @@ It is shared by the PPUC applications:
 
 - [ppuc](https://github.com/PPUC/ppuc): runs PinMAME, PUP, AltSound, B2S and
   DMD output as VPX plugins on a real machine.
-- [ColorizingDMD](https://github.com/PPUC/ColorizingDMD): the Serum
+- [PPUC Colorizing DMD](https://github.com/PPUC/PPUC-Colorizing-DMD): the Serum
   colorization editor, for DMD output, PuP testing and video import.
 
 ## Use
