@@ -1,7 +1,7 @@
 // Drives PluginBus against the VpxHostTest plugin and asserts on what the
 // plugin reports through the host's logging API.
 //
-// Usage: vpxhost_tests <plugin folder>
+// Usage: vpxhost_tests <plugin folder> <second plugin folder>
 
 #include <algorithm>
 #include <cstdio>
@@ -40,9 +40,9 @@ void Dump()
 
 int main(int argc, char** argv)
 {
-  if (argc != 2)
+  if (argc != 3)
   {
-    std::fprintf(stderr, "usage: %s <plugin folder>\n", argv[0]);
+    std::fprintf(stderr, "usage: %s <plugin folder> <second plugin folder>\n", argv[0]);
     return 2;
   }
 
@@ -51,6 +51,9 @@ int main(int argc, char** argv)
     std::string error;
     Expect(!missing.Initialize(std::string(argv[1]) + "/does-not-exist", &error) && !error.empty(),
            "a missing plugin folder is refused");
+    error.clear();
+    Expect(!missing.AddPluginFolder(argv[1], &error) && !error.empty(),
+           "no second folder before the bus is initialized");
   }
 
   vpxhost::PluginBus bus({"TestHost", "Test host", "libvpxhost tests"},
@@ -98,6 +101,17 @@ int main(int argc, char** argv)
          "every override reaches the plugin, an int clamped to its range");
 
   Expect(!bus.LoadPluginById("NoSuchPlugin"), "an unknown plugin is not loaded");
+
+  // A second folder adds what the first does not have; the first one's plugin of the same id
+  // stays, loaded as it was.
+  Expect(!bus.AddPluginFolder(std::string(argv[2]) + "/does-not-exist", &error) && !error.empty(),
+         "a missing second folder is refused");
+  error.clear();
+  Expect(bus.AddPluginFolder(argv[2], &error), "the second folder is scanned: " + error);
+  const std::vector<vpxhost::PluginBus::PluginInfo> both = bus.Plugins();
+  Expect(both.size() == 2 && both[0].id == "VpxHostTest" && both[0].version == "1.0" && both[0].loaded &&
+             both[1].id == "VpxHostSecond" && both[1].version == "2.0" && !both[1].loaded,
+         "its new plugin is listed after the first folder's, which stays as it was");
   bus.Shutdown();
   Expect(Saw("unloaded"), "shutdown unloads the plugin");
   bus.Shutdown();

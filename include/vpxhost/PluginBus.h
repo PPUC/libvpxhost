@@ -74,6 +74,13 @@ class PluginBus final
   // directory is missing.
   bool Initialize(const std::string& pluginDir, std::string* errorMessage);
 
+  // Scans one more folder for plugins after Initialize, such as a folder of
+  // plugins the user installed beside those the application ships. Its plugins
+  // are listed after those found before; one whose id was found already is
+  // skipped, so the folder scanned first wins. Returns false and fills
+  // `errorMessage` when the bus is not initialized or the directory is missing.
+  bool AddPluginFolder(const std::string& pluginDir, std::string* errorMessage);
+
   // Unloads every plugin, host last. Safe to call twice, and when Initialize
   // failed or was never called.
   void Shutdown();

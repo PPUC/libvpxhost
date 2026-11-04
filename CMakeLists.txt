@@ -73,9 +73,25 @@ if(VPXHOST_BUILD_TESTS)
               "${VPXHOST_TEST_PLUGIN_DIR}/plugin.cfg"
       COMMAND "${CMAKE_COMMAND}" -E copy "$<TARGET_FILE:VpxHostTestPlugin>" "${VPXHOST_TEST_PLUGIN_DIR}"
    )
+   # A second folder for AddPluginFolder: the same plugin again, which is skipped, and the
+   # library under another id, which is added.
+   set(VPXHOST_TEST_SECOND_DIR "${CMAKE_BINARY_DIR}/plugins-second")
+   add_custom_command(TARGET VpxHostTestPlugin POST_BUILD
+      COMMAND "${CMAKE_COMMAND}" -E make_directory "${VPXHOST_TEST_SECOND_DIR}/vpxhosttest"
+      COMMAND "${CMAKE_COMMAND}" -E make_directory "${VPXHOST_TEST_SECOND_DIR}/vpxhostsecond"
+      COMMAND "${CMAKE_COMMAND}" -E copy "${CMAKE_CURRENT_SOURCE_DIR}/tests/testplugin/plugin.cfg"
+              "${VPXHOST_TEST_SECOND_DIR}/vpxhosttest/plugin.cfg"
+      COMMAND "${CMAKE_COMMAND}" -E copy "$<TARGET_FILE:VpxHostTestPlugin>"
+              "${VPXHOST_TEST_SECOND_DIR}/vpxhosttest"
+      COMMAND "${CMAKE_COMMAND}" -E copy "${CMAKE_CURRENT_SOURCE_DIR}/tests/testplugin/second.cfg"
+              "${VPXHOST_TEST_SECOND_DIR}/vpxhostsecond/plugin.cfg"
+      COMMAND "${CMAKE_COMMAND}" -E copy "$<TARGET_FILE:VpxHostTestPlugin>"
+              "${VPXHOST_TEST_SECOND_DIR}/vpxhostsecond"
+   )
 
    add_executable(vpxhost_tests tests/plugin_bus_tests.cpp)
    target_link_libraries(vpxhost_tests PRIVATE vpxhost)
    add_dependencies(vpxhost_tests VpxHostTestPlugin)
-   add_test(NAME vpxhost_tests COMMAND vpxhost_tests "${CMAKE_BINARY_DIR}/plugins")
+   add_test(NAME vpxhost_tests
+            COMMAND vpxhost_tests "${CMAKE_BINARY_DIR}/plugins" "${CMAKE_BINARY_DIR}/plugins-second")
 endif()

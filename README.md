@@ -31,6 +31,9 @@ bus.Process();
   plugin.
 - The plugin folder holds one folder per plugin with its `plugin.cfg` and
   library, as VPX ships them.
+- `AddPluginFolder` scans one more folder after `Initialize`, such as plugins
+  the user installed beside those the application ships. A plugin whose id
+  was found in an earlier folder is skipped.
 - Settings: plugins get the host's override, or their own default. Every
   setting type of the SDK takes an override (string, folder, file, bool, int,
   float). Set overrides before the plugin is loaded.

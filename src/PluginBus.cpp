@@ -248,6 +248,32 @@ bool PluginBus::Initialize(const std::string& pluginDir, std::string* errorMessa
   return true;
 }
 
+bool PluginBus::AddPluginFolder(const std::string& pluginDir, std::string* errorMessage)
+{
+  if (!m_initialized)
+  {
+    if (errorMessage != nullptr)
+    {
+      *errorMessage = "the plugin bus is not initialized";
+    }
+    return false;
+  }
+  std::error_code error;
+  if (!std::filesystem::is_directory(PathFromUtf8(pluginDir), error))
+  {
+    if (errorMessage != nullptr)
+    {
+      *errorMessage = "plugin directory does not exist: " + pluginDir;
+    }
+    return false;
+  }
+  LogHost(LPI_LVL_INFO, "Plugin directory: " + pluginDir);
+  // The SDK's scan keeps a plugin it has already registered under the same id.
+  m_manager.ScanPluginFolder(std::make_shared<NativeModuleLoader>(), PathFromUtf8(pluginDir),
+                             [](MsgPI::MsgPlugin&) {});
+  return true;
+}
+
 void PluginBus::Shutdown()
 {
   if (!m_initialized)
