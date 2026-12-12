@@ -40,6 +40,30 @@ bus.Process();
 - Logging: the second constructor argument receives the bus's own messages and
   every plugin's log lines; without it they go to stdout.
 
+### Video for PUP and FlexDMD
+
+Since vpinball bc03310 these plugins do not decode video themselves: they ask
+the host for a `MediaAPI` (`plugins/MediaPlugin.h`) and turn its frames into
+textures through `VPXPluginAPI::UpdateTextureFromFrame`. Without both, PUP
+plays no video. `vpxhost::media` provides the first, on VPX's own decoder:
+
+```cpp
+#include "vpxhost/MediaService.h"
+
+vpxhost::PluginBus bus(...);
+bus.Initialize(pluginDir, &error);
+vpxhost::MediaService media(bus);  // before loading PUP, which asks when it loads
+bus.LoadPluginById("PUP");
+
+// In the host's VPXPluginAPI:
+void UpdateTextureFromFrame(Media m, MediaFrame frame, VPXTexture* texture)
+{
+  const uint8_t* rgba; unsigned int w, h;
+  if (vpxhost::MediaService::FramePixels(m, frame, &rgba, &w, &h))
+    UpdateTexture(texture, w, h, VPXTEXFMT_sRGBA8, rgba);  // the host's own
+}
+```
+
 ## Build
 
 The plugin SDK comes from a vpinball checkout, the one the application builds
@@ -51,10 +75,16 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-Only `plugins/plugins/` and a few headers of `third-party/include/` (mINI,
-plog, unordered_dense, stl.h) are used; see `.github/workflows/libvpxhost.yml`
-for a sparse checkout of just those. CI uses PPUC's vpinball fork at the commit
-ppuc pins (`VPINBALL_SHA` in `ppuc/platforms/config.sh`).
+Only `plugins/plugins/`, `src/media/` and a few headers of
+`third-party/include/` (mINI, plog, unordered_dense, stl.h) are used; see
+`.github/workflows/libvpxhost.yml` for a sparse checkout of just those. CI uses
+vpinball at the commit ppuc pins (`VPINBALL_SHA` in `ppuc/platforms/config.sh`).
+
+`-DVPXHOST_BUILD_MEDIA=ON` adds `vpxhost::media`, which links FFmpeg
+(avcodec, avformat, avutil, swresample, swscale): from pkg-config, or from
+`VPXHOST_FFMPEG_INCLUDE_DIR` and `VPXHOST_FFMPEG_LIBRARY_DIR`. On Windows VPX's
+decoder opens the FFmpeg DLLs next to the executable at run time, under VPX's
+names, so only the headers are needed to build.
 
 The result is a static library, `vpxhost::vpxhost`, which carries the SDK's
 include folders. As a subproject:
@@ -62,7 +92,7 @@ include folders. As a subproject:
 ```cmake
 set(VPXHOST_VPINBALL_DIR "${VPINBALL_DIR}")
 add_subdirectory(libvpxhost)
-target_link_libraries(myapp PRIVATE vpxhost::vpxhost)
+target_link_libraries(myapp PRIVATE vpxhost::vpxhost)   # or vpxhost::media
 ```
 
 ## License
