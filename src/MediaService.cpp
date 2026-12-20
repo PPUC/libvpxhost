@@ -22,8 +22,22 @@ namespace vpxhost
 namespace
 {
 
-std::mutex g_logMutex;
-MediaService::LogHandler g_log;
+// Never destroyed. ppuc keeps its MediaService in a namespace-scope
+// unique_ptr, so ~MediaService runs during static teardown at exit(), in an
+// order across translation units the language leaves open. A mutex destroyed
+// before it made the lock there throw, and std::terminate abort the process.
+// plog may also log during teardown through the forwarder below.
+struct LogState
+{
+  std::mutex mutex;
+  MediaService::LogHandler handler;
+};
+
+LogState& Log()
+{
+  static LogState* const state = new LogState;
+  return *state;
+}
 
 unsigned int LevelOf(plog::Severity severity)
 {
@@ -47,10 +61,11 @@ class LogForwarder final : public plog::IAppender
   void write(const plog::Record& record) override
   {
     const std::string message = record.getMessage();
-    std::lock_guard lock(g_logMutex);
-    if (g_log)
+    LogState& log = Log();
+    std::lock_guard lock(log.mutex);
+    if (log.handler)
     {
-      g_log(LevelOf(record.getSeverity()), message);
+      log.handler(LevelOf(record.getSeverity()), message);
     }
     else
     {
@@ -61,9 +76,9 @@ class LogForwarder final : public plog::IAppender
 
 void InstallLogForwarder()
 {
-  static LogForwarder forwarder;
+  static LogForwarder* const forwarder = new LogForwarder;  // see LogState
   static std::once_flag once;
-  std::call_once(once, [] { plog::init<PLOG_DEFAULT_INSTANCE_ID>(plog::info, &forwarder); });
+  std::call_once(once, [] { plog::init<PLOG_DEFAULT_INSTANCE_ID>(plog::info, forwarder); });
 }
 
 VPX::MediaPlayer* Player(Media media) { return static_cast<VPX::MediaPlayer*>(media); }
@@ -146,8 +161,9 @@ void MSGPIAPI Close(Media media) { delete Player(media); }
 MediaService::MediaService(PluginBus& bus, LogHandler log) : m_bus(bus)
 {
   {
-    std::lock_guard lock(g_logMutex);
-    g_log = std::move(log);
+    LogState& state = Log();
+    std::lock_guard lock(state.mutex);
+    state.handler = std::move(log);
   }
   InstallLogForwarder();
 
@@ -161,8 +177,9 @@ MediaService::~MediaService()
   const MsgPluginAPI& api = m_bus.Api();
   api.UnsubscribeMsg(m_getMediaApiId, OnGetMediaApi, this);
   api.ReleaseMsgID(m_getMediaApiId);
-  std::lock_guard lock(g_logMutex);
-  g_log = {};
+  LogState& log = Log();
+  std::lock_guard lock(log.mutex);
+  log.handler = {};
 }
 
 const MediaAPI& MediaService::Api()
