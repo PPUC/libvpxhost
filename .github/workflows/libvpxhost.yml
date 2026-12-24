@@ -7,7 +7,7 @@ on:
 # The plugin SDK comes from vpinball at the commit ppuc pins (VPINBALL_SHA in
 # ppuc/platforms/config.sh); keep the two in step.
 env:
-  VPINBALL_SHA: 53174468b7eeef3379f481c8f95400d735660e51
+  VPINBALL_SHA: 5d3551319c57316887233c19af051a94d4d3b0dd
 
 jobs:
   build:
